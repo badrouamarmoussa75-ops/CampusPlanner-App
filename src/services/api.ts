@@ -3,7 +3,7 @@ import { Tache } from '../types/tache';
 // Remplacer par l'IP de la machine pour un test sur appareil physique
 const API_URL = 'http://192.168.1.104:3000/api/taches';
 
-
+// Définition 
 export async function fetchTaches(search?: string, priorite?: string, status?: string): Promise<Tache[]> {
   const params = new URLSearchParams();
   if (search) params.append('q', search);

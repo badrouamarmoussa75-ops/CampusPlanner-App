@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-
+// Définition 
 export default function RootLayout() {
   return (
     <Stack screenOptions={{ headerStyle: { backgroundColor: '#00235C' }, headerTintColor: '#FFFFFF' }}>
