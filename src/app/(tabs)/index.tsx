@@ -1,73 +1,78 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
-import { Tache } from '../../types/tache';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'react-native';
+import { useFocusEffect, Link } from 'expo-router';
 import { fetchTaches } from '../../services/api';
+import { Tache } from '../../types/tache';
 import { BarreProgression } from '../../components/BarreProgression';
+import { StatCard } from '../../components/StatCard';
 import { CarteTache } from '../../components/CarteTache';
 
-export default function DashboardScreen() {
+export default function HomeScreen() {
   const [taches, setTaches] = useState<Tache[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const chargerDonnees = async () => {
     try {
-      setLoading(true);
       const data = await fetchTaches();
       setTaches(data);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
+    } catch (error) {
+      console.error('Erreur de chargement:', error);
     }
   };
 
-  useFocusEffect(useCallback(() => { chargerDonnees(); }, []));
+  useFocusEffect(
+    useCallback(() => {
+      chargerDonnees();
+    }, [])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await chargerDonnees();
+    setRefreshing(false);
+  };
 
   const total = taches.length;
-  const terminees = taches.filter(t => t.terminee).length;
+  const faites = taches.filter(t => t.terminee).length;
+  const progression = total > 0 ? (faites / total) * 100 : 0;
+
   const aujourdhui = new Date().toISOString().split('T')[0];
   const enRetard = taches.filter(t => !t.terminee && t.dateLimite < aujourdhui).length;
-  const progression = total > 0 ? (terminees / total) * 100 : 0;
+
+  // أقرب 3 مهام غير مكتملة، مرتبة حسب التاريخ
   const prochainesEcheances = taches
     .filter(t => !t.terminee)
     .sort((a, b) => a.dateLimite.localeCompare(b.dateLimite))
     .slice(0, 3);
 
-  if (loading) {
-    return <View style={styles.centre}><ActivityIndicator size="large" color="#00235C" /></View>;
-  }
-
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
       <Text style={styles.titre}>CampusPlanner</Text>
-      <Text style={styles.sousTitre}>Tableau de bord académique</Text>
+      <Text style={styles.sousTitre}>Tableau de bord academique</Text>
 
       <BarreProgression pourcentage={progression} />
 
-      <View style={styles.grilleStats}>
-        <View style={styles.statBox}>
-          <Text style={styles.numStat}>{total}</Text>
-          <Text style={styles.labelStat}>Total</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={[styles.numStat, styles.vert]}>{terminees}</Text>
-          <Text style={styles.labelStat}>Faites</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={[styles.numStat, styles.rouge]}>{enRetard}</Text>
-          <Text style={styles.labelStat}>En retard</Text>
-        </View>
+      <View style={styles.statsContainer}>
+        <StatCard label="Total" valeur={total} />
+        <StatCard label="Faites" valeur={faites} couleur="#10B981" />
+        <StatCard label="En retard" valeur={enRetard} couleur="#EF4444" />
       </View>
 
-      <Text style={styles.sectionTitre}>Prochaines échéances</Text>
-      {prochainesEcheances.map(t => (
-        <CarteTache key={t.id} tache={t} />
-      ))}
+      <Text style={styles.sectionTitre}>Prochaines echeances</Text>
+      {prochainesEcheances.length > 0 ? (
+        prochainesEcheances.map(t => (
+          <CarteTache key={t.id} tache={t} />
+        ))
+      ) : (
+        <Text style={styles.vide}>Aucune echeance a venir.</Text>
+      )}
 
       <Link href="/taches/formulaire" asChild>
         <Pressable style={styles.boutonAjouter}>
-          <Text style={styles.texteBouton}>+ Nouvelle tâche</Text>
+          <Text style={styles.texteBouton}>+ Nouvelle tache</Text>
         </Pressable>
       </Link>
     </ScrollView>
@@ -76,16 +81,18 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F2F7FD', padding: 16 },
-  centre: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  titre: { fontSize: 24, fontWeight: 'bold', color: '#00235C' },
+  titre: { fontSize: 24, fontWeight: 'bold', color: '#0F172A' },
   sousTitre: { fontSize: 14, color: '#64748B', marginBottom: 10 },
-  grilleStats: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 14 },
-  statBox: { backgroundColor: '#FFFFFF', padding: 14, borderRadius: 10, width: '31%', alignItems: 'center', borderWidth: 1, borderColor: '#CBD5E1' },
-  numStat: { fontSize: 20, fontWeight: 'bold', color: '#00235C' },
-  vert: { color: '#167049' },
-  rouge: { color: '#DC2626' },
-  labelStat: { fontSize: 12, color: '#64748B', marginTop: 4 },
-  sectionTitre: { fontSize: 16, fontWeight: 'bold', color: '#00235C', marginVertical: 12 },
-  boutonAjouter: { backgroundColor: '#00235C', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 10, marginBottom: 30 },
-  texteBouton: { color: '#FFF', fontWeight: 'bold' },
+  statsContainer: { flexDirection: 'row', gap: 10, marginVertical: 14 },
+  sectionTitre: { fontSize: 16, fontWeight: 'bold', color: '#0F172A', marginVertical: 12 },
+  vide: { textAlign: 'center', color: '#64748B', marginVertical: 20 },
+  boutonAjouter: {
+    backgroundColor: '#00235C',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 30
+  },
+  texteBouton: { color: '#FFF', fontWeight: 'bold', fontSize: 15 }
 });
